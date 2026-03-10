@@ -1,6 +1,8 @@
 /cc-connect
-config.toml
-.cc-connect/
+/cc-connect.bat
+cc-connect
+/config.toml
+/.cc-connect/
 *.exe
 *.dll
 *.so
@@ -12,3 +14,6 @@ test
 RELEASE.md
 .npmrc
 scripts
+/bin/
+install-local.sh
+install-local.bat
