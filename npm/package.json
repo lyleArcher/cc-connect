@@ -1,7 +1,7 @@
 {
   "name": "cc-connect",
   "version": "1.2.0-fork.1",
-  "description": "Bridge local AI coding agents (Claude Code, Cursor, Gemini CLI) to messaging platforms (Feishu, DingTalk, Slack, Telegram, Discord, LINE, WeChat Work) - Fork by kevinWangSheng",
+  "description": "Bridge local AI coding agents (Claude Code, Cursor, Gemini CLI) to messaging platforms (Feishu, DingTalk, Slack, Telegram, Discord, LINE, WeChat Work) - Fork by lyleArcher",
   "keywords": [
     "claude-code",
     "ai-coding",
@@ -15,13 +15,13 @@
     "chatbot",
     "bridge"
   ],
-  "homepage": "https://github.com/kevinWangSheng/cc-connect",
+  "homepage": "https://github.com/lyleArcher/cc-connect",
   "repository": {
     "type": "git",
-    "url": "https://github.com/kevinWangSheng/cc-connect.git"
+    "url": "https://github.com/lyleArcher/cc-connect.git"
   },
   "license": "MIT",
-  "author": "kevinWangSheng",
+  "author": "lyleArcher",
   "bin": {
     "cc-connect": "run.js"
   },
