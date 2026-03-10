@@ -15,12 +15,9 @@ const binaryPath = path.join(binDir, NAME + ext);
 
 function needsReinstall() {
   if (!fs.existsSync(binaryPath)) return true;
-  try {
-    const out = execFileSync(binaryPath, ["--version"], { encoding: "utf8", timeout: 5000 });
-    return !out.includes(EXPECTED_VER);
-  } catch {
-    return true;
-  }
+  // If binary exists, use it regardless of version
+  // This allows using locally compiled binaries
+  return false;
 }
 
 if (needsReinstall()) {
@@ -31,9 +28,17 @@ if (needsReinstall()) {
       cwd: __dirname,
     });
   } catch {
-    console.error("[cc-connect] Auto-install failed. Run manually: npm uninstall -g cc-connect && npm install -g cc-connect@beta");
-    process.exit(1);
+    console.warn("[cc-connect] Auto-install failed, will use existing binary if available");
+    // Don't exit, try to run anyway
   }
+}
+
+// Check if binary exists now
+if (!fs.existsSync(binaryPath)) {
+  console.error(`[cc-connect] Error: Binary not found at ${binaryPath}`);
+  console.error("Please run: npm install -g github:lyleArcher/cc-connect --ignore-scripts");
+  console.error("Then copy the binary manually or build from source");
+  process.exit(1);
 }
 
 try {
