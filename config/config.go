@@ -4,6 +4,8 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"regexp"
+	"strings"
 	"sync"
 
 	"github.com/BurntSushi/toml"
@@ -14,6 +16,76 @@ var configMu sync.Mutex
 
 // ConfigPath stores the path to the config file for saving
 var ConfigPath string
+
+// expandEnv expands environment variables in the input string.
+// Supports ${VAR} and $VAR formats.
+// If VAR is not set, it is left unchanged.
+func expandEnv(s string) string {
+	// First handle ${VAR} format
+	re := regexp.MustCompile(`\$\{([^}]+)\}`)
+	s = re.ReplaceAllStringFunc(s, func(match string) string {
+		// Extract variable name from ${VAR}
+		varName := match[2 : len(match)-1]
+		if val := os.Getenv(varName); val != "" {
+			return val
+		}
+		return match // Keep original if not found
+	})
+
+	// Then handle $VAR format (word boundary aware)
+	re2 := regexp.MustCompile(`\$([A-Za-z_][A-Za-z0-9_]*)`)
+	s = re2.ReplaceAllStringFunc(s, func(match string) string {
+		varName := match[1:]
+		if val := os.Getenv(varName); val != "" {
+			return val
+		}
+		return match // Keep original if not found
+	})
+
+	return s
+}
+
+// expandEnvMap recursively expands environment variables in a map[string]any
+func expandEnvMap(m map[string]any) map[string]any {
+	if m == nil {
+		return nil
+	}
+	result := make(map[string]any)
+	for k, v := range m {
+		switch val := v.(type) {
+		case string:
+			result[k] = expandEnv(val)
+		case map[string]any:
+			result[k] = expandEnvMap(val)
+		case []any:
+			result[k] = expandEnvSlice(val)
+		default:
+			result[k] = v
+		}
+	}
+	return result
+}
+
+// expandEnvSlice recursively expands environment variables in a slice
+func expandEnvSlice(s []any) []any {
+	if s == nil {
+		return nil
+	}
+	result := make([]any, len(s))
+	for i, v := range s {
+		switch val := v.(type) {
+		case string:
+			result[i] = expandEnv(val)
+		case map[string]any:
+			result[i] = expandEnvMap(val)
+		case []any:
+			result[i] = expandEnvSlice(val)
+		default:
+			result[i] = v
+		}
+	}
+	return result
+}
 
 type Config struct {
 	DataDir     string          `toml:"data_dir"` // session store directory, default ~/.cc-connect
@@ -133,11 +205,39 @@ func Load(path string) (*Config, error) {
 		return nil, fmt.Errorf("read config file: %w", err)
 	}
 
+	// Expand environment variables in the raw TOML data
+	// Process line by line to avoid expanding in TOML syntax
+	lines := strings.Split(string(data), "\n")
+	var expandedLines []string
+	for _, line := range lines {
+		// Skip comments and empty lines
+		trimmed := strings.TrimSpace(line)
+		if trimmed == "" || strings.HasPrefix(trimmed, "#") {
+			expandedLines = append(expandedLines, line)
+			continue
+		}
+		// Expand environment variables in the line
+		expandedLines = append(expandedLines, expandEnv(line))
+	}
+	expandedData := strings.Join(expandedLines, "\n")
+
 	cfg := &Config{
 		Log: LogConfig{Level: "info"},
 	}
-	if err := toml.Unmarshal(data, cfg); err != nil {
+	if err := toml.Unmarshal([]byte(expandedData), cfg); err != nil {
 		return nil, fmt.Errorf("parse config: %w", err)
+	}
+
+	// Also expand environment variables in map fields (options)
+	for i := range cfg.Projects {
+		if cfg.Projects[i].Agent.Options != nil {
+			cfg.Projects[i].Agent.Options = expandEnvMap(cfg.Projects[i].Agent.Options)
+		}
+		for j := range cfg.Projects[i].Platforms {
+			if cfg.Projects[i].Platforms[j].Options != nil {
+				cfg.Projects[i].Platforms[j].Options = expandEnvMap(cfg.Projects[i].Platforms[j].Options)
+			}
+		}
 	}
 
 	if cfg.DataDir == "" {
